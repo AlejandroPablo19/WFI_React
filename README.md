@@ -57,21 +57,28 @@ Join our community of developers creating universal apps.
 
 ## Inventory module
 
-The Inventory screen reads the `fruits` collection from the configured Firebase
-Cloud Firestore project and listens for live changes. Each document must have
-`name` (string), `quantity` (number or string), and `unit` (string) fields; the
-document ID is used as the fruit ID. Add, edit, and delete actions write to the
-same collection. Navigation uses a stack: inventory list, `/inventory/add`, and
-`/inventory/[id]` for editing or deleting a fruit.
+The home screen reads inventory records from the `inventory` collection and
+listens for live changes. Each record links a `fruitId` in `fruits` to a
+`warehouseId` in `warehouses`, and stores a non-negative numeric `quantity` and
+its `unit`. Fruit catalog documents retain `name`, `quantity`, and `unit`;
+warehouse documents use `name`, `location`, `capacity`, and `capacityUnit`;
+`usedCapacity` is an optional internal counter maintained transactionally by
+inventory operations. Existing quantities in `fruits` are not moved
+automatically; create inventory records to assign stock to a location.
+Legacy warehouses that store their unit in `unit` remain readable; their unit
+and missing location are normalized when the warehouse is next edited or used
+by an inventory transaction.
 
-Create the Firestore database and configure its security rules to authorize the
-intended app users before running the Inventory module. The app reports denied
-reads or writes instead of falling back to local data.
+Create the Firestore database and publish rules that authorize the intended app
+users before running the Inventory module. Inventory creation, editing,
+deletion, and +/- stock adjustments update the warehouse's used capacity in a
+Firestore transaction. The fruit and warehouse units must match; an edit or
+adjustment that exceeds available capacity is rejected. Inventory records can
+open their related fruit or warehouse, and returning from those screens keeps
+the current inventory context.
 
-For a temporary classroom demo without sign-in, publish the rules in
-[`firestore.rules`](./firestore.rules) from the Firebase Console under Firestore
-Database > Rules. They grant public access only to `fruits`, validate its
-fields, and expire on October 28, 2026. Anyone who knows the public Firebase app
-configuration can read or modify this demo inventory until then. Do not use
-these rules for production; configure Firebase Authentication and replace them
-with user-scoped access rules first.
+The rules in [`firestore.rules`](./firestore.rules) validate fruit, warehouse,
+and inventory document shapes. They are an unauthenticated classroom demo and
+expire on October 28, 2026; that date has passed. Do not extend or use these
+public rules for production. Configure Firebase Authentication and replace
+them with user-scoped access rules before enabling access.

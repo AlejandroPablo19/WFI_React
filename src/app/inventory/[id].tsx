@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { router, type Href, useLocalSearchParams } from "expo-router";
 import {
 	ActivityIndicator,
 	Pressable,
@@ -7,52 +7,30 @@ import {
 	Text,
 	View,
 } from "react-native";
-import {
-	deleteFruit,
-	getFruitById,
-	updateFruit,
-} from "@/modules/inventory/infraestructure/fruitRepository";
 import { DeleteFruit } from "@/modules/inventory/presentation/components/deleteFruit";
-import type { Fruit, FruitFormValues } from "@/modules/inventory/presentation/components/fruit";
+import type { FruitFormValues } from "@/modules/inventory/presentation/components/fruit";
 import { UpdateFruit } from "@/modules/inventory/presentation/components/updateFruit";
+import { useInventoryContext } from "@/modules/inventory/presentation/inventoryContext";
+import { returnToPreviousScreen } from "@/modules/inventory/presentation/returnToPreviousScreen";
 
 export default function EditInventoryFruitScreen() {
-	const { id } = useLocalSearchParams<{ id: string }>();
-	const [fruit, setFruit] = useState<Fruit | null>(null);
-	const [isLoading, setIsLoading] = useState(true);
+	const { id, returnTo } = useLocalSearchParams<{ id: string; returnTo?: string }>();
+	const {
+		fruits,
+		isLoading,
+		error: contextError,
+		refresh,
+		updateFruit,
+		deleteFruit,
+	} = useInventoryContext();
+	const fruit = fruits.find((item) => item.id === id) ?? null;
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [isDeleting, setIsDeleting] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const [loadAttempt, setLoadAttempt] = useState(0);
+	const [operationError, setOperationError] = useState<string | null>(null);
 	const [confirmDelete, setConfirmDelete] = useState(false);
-
-	useEffect(() => {
-		let cancelled = false;
-
-		getFruitById(id)
-			.then((loadedFruit) => {
-				if (cancelled) {
-					return;
-				}
-				setFruit(loadedFruit);
-				if (!loadedFruit) {
-					setError("No se encontró esta fruta en el inventario.");
-				}
-				setIsLoading(false);
-			})
-			.catch((loadError: unknown) => {
-				if (cancelled) {
-					return;
-				}
-				console.error("No se pudo cargar la fruta desde Firestore.", loadError);
-				setError("No se pudo cargar la fruta desde Firestore. Intenta de nuevo.");
-				setIsLoading(false);
-			});
-
-		return () => {
-			cancelled = true;
-		};
-	}, [id, loadAttempt]);
+	const error = operationError ?? contextError;
+	const backToContext = () =>
+		returnToPreviousScreen(returnTo, () => router.replace("/fruits" as Href));
 
 	const submitFruitUpdate = async (values: FruitFormValues) => {
 		if (!fruit || isSubmitting) {
@@ -60,13 +38,17 @@ export default function EditInventoryFruitScreen() {
 		}
 
 		setIsSubmitting(true);
-		setError(null);
+		setOperationError(null);
 		try {
 			await updateFruit(fruit.id, values);
-			router.replace("/");
+			backToContext();
 		} catch (updateError) {
 			console.error("No se pudo actualizar la fruta en Firestore.", updateError);
-			setError("No se pudo guardar la fruta. Revisa los permisos e intenta de nuevo.");
+			setOperationError(
+				updateError instanceof Error
+					? updateError.message
+					: "No se pudo guardar la fruta. Intenta de nuevo.",
+			);
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -78,13 +60,17 @@ export default function EditInventoryFruitScreen() {
 		}
 
 		setIsDeleting(true);
-		setError(null);
+		setOperationError(null);
 		try {
 			await deleteFruit(fruit.id);
-			router.replace("/");
+			backToContext();
 		} catch (deleteError) {
 			console.error("No se pudo eliminar la fruta de Firestore.", deleteError);
-			setError("No se pudo eliminar la fruta. Revisa los permisos e intenta de nuevo.");
+			setOperationError(
+				deleteError instanceof Error
+					? deleteError.message
+					: "No se pudo eliminar la fruta. Intenta de nuevo.",
+			);
 			setConfirmDelete(false);
 		} finally {
 			setIsDeleting(false);
@@ -104,12 +90,12 @@ export default function EditInventoryFruitScreen() {
 		return (
 			<View style={styles.centered}>
 				<Text accessibilityRole="alert" style={styles.message}>
-					{error}
+					{error ?? "No se encontró esta fruta en el catálogo."}
 				</Text>
-				{error?.includes("Intenta de nuevo") && (
+				{contextError && (
 					<Pressable
 						accessibilityRole="button"
-						onPress={() => setLoadAttempt((attempt) => attempt + 1)}
+						onPress={refresh}
 						style={styles.retryButton}
 					>
 						<Text style={styles.retryText}>Reintentar</Text>
@@ -117,7 +103,7 @@ export default function EditInventoryFruitScreen() {
 				)}
 				<Pressable
 					accessibilityRole="button"
-					onPress={() => router.replace("/")}
+					onPress={backToContext}
 					style={styles.backButton}
 				>
 					<Text style={styles.backText}>Volver al inventario</Text>
@@ -140,7 +126,7 @@ export default function EditInventoryFruitScreen() {
 				error={error}
 				fruit={fruit}
 				isSubmitting={isSubmitting || isDeleting}
-				onCancel={() => router.back()}
+				onCancel={backToContext}
 				onSubmit={submitFruitUpdate}
 			/>
 			<Pressable

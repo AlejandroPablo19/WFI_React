@@ -32,9 +32,61 @@ service cloud.firestore {
         );
     }
 
+      function nonNegativeNumber(value) {
+      return (value is int && value >= 0)
+          || (value is float && value >= 0);
+    }
+
+    function validWarehouse() {
+        return request.resource.data.keys().hasAll(['name', 'location', 'capacity', 'capacityUnit'])
+          && request.resource.data.keys().hasOnly(['name', 'location', 'capacity', 'capacityUnit', 'usedCapacity'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 80
+          && request.resource.data.location is string
+          && request.resource.data.location.size() > 0
+          && request.resource.data.location.size() <= 120
+          && nonNegativeNumber(request.resource.data.capacity)
+          && request.resource.data.capacityUnit is string
+          && request.resource.data.capacityUnit.size() > 0
+          && request.resource.data.capacityUnit.size() <= 30
+          && (
+            !request.resource.data.keys().hasAny(['usedCapacity'])
+            || (
+              nonNegativeNumber(request.resource.data.usedCapacity)
+              && request.resource.data.usedCapacity <= request.resource.data.capacity
+            )
+          );
+      }
+
+      function validInventoryRecord() {
+        return request.resource.data.keys().hasAll(['fruitId', 'warehouseId', 'quantity', 'unit'])
+        && request.resource.data.keys().hasOnly(['fruitId', 'warehouseId', 'quantity', 'unit'])
+        && request.resource.data.fruitId is string
+        && request.resource.data.fruitId.size() > 0
+        && request.resource.data.warehouseId is string
+        && request.resource.data.warehouseId.size() > 0
+        && nonNegativeNumber(request.resource.data.quantity)
+          && request.resource.data.unit is string
+          && request.resource.data.unit.size() > 0
+        && request.resource.data.unit.size() <= 30;
+      }
+
     match /fruits/{fruitId} {
       allow read: if demoAccessIsActive();
       allow create, update: if demoAccessIsActive() && validFruit();
+      allow delete: if demoAccessIsActive();
+    }
+
+    match /warehouses/{warehouseId} {
+      allow read: if demoAccessIsActive();
+      allow create, update: if demoAccessIsActive() && validWarehouse();
+      allow delete: if demoAccessIsActive();
+    }
+
+    match /inventory/{inventoryId} {
+      allow read: if demoAccessIsActive();
+      allow create, update: if demoAccessIsActive() && validInventoryRecord();
       allow delete: if demoAccessIsActive();
     }
   }

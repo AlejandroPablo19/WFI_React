@@ -1,25 +1,31 @@
 import { useState } from "react";
-import { router } from "expo-router";
+import { router, type Href, useLocalSearchParams } from "expo-router";
 import { StyleSheet, View } from "react-native";
-import { createFruit } from "@/modules/inventory/infraestructure/fruitRepository";
-import {
-	FruitForm,
-} from "@/modules/inventory/presentation/components/addFruit";
+import { FruitForm } from "@/modules/inventory/presentation/components/addFruit";
 import type { FruitFormValues } from "@/modules/inventory/presentation/components/fruit";
+import { useInventoryContext } from "@/modules/inventory/presentation/inventoryContext";
+import { returnToPreviousScreen } from "@/modules/inventory/presentation/returnToPreviousScreen";
 
 export default function AddInventoryFruitScreen() {
+	const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+	const { createFruit } = useInventoryContext();
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+
+	const backToContext = () =>
+		returnToPreviousScreen(returnTo, () => router.replace("/fruits" as Href));
 
 	const submitFruit = async (values: FruitFormValues) => {
 		setIsSubmitting(true);
 		setError(null);
 		try {
 			await createFruit(values);
-			router.replace("/");
+			backToContext();
 		} catch (createError) {
 			console.error("No se pudo agregar la fruta a Firestore.", createError);
-			setError("No se pudo agregar la fruta. Revisa los permisos e intenta de nuevo.");
+			setError(
+				"No se pudo agregar la fruta. Revisa los permisos e intenta de nuevo.",
+			);
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -31,7 +37,7 @@ export default function AddInventoryFruitScreen() {
 				error={error}
 				isSubmitting={isSubmitting}
 				mode="add"
-				onCancel={() => router.back()}
+				onCancel={backToContext}
 				onSubmit={submitFruit}
 			/>
 		</View>

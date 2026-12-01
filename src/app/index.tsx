@@ -1,5 +1,5 @@
-import { InventoryView } from '@/modules/inventory/presentation/inventoryView';
+import { InventoryRecordsView } from "@/modules/inventory/presentation/inventoryRecord";
 
 export default function HomeScreen() {
-  return <InventoryView />;
+  return <InventoryRecordsView />;
 }
